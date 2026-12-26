@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "eSIM 支持检测模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "检测本机卡槽是否支持 eSIM"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "eSIM Checker"
+    }
+  ]
+}

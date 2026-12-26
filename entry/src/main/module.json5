@@ -1,0 +1,37 @@
+{
+  "module": {
+    "abilities": [
+      {
+        "description": "$string:EntryAbility_desc",
+        "exported": true,
+        "icon": "$media:layered_image",
+        "label": "$string:EntryAbility_label",
+        "name": "EntryAbility",
+        "skills": [
+          {
+            "actions": [
+              "action.system.home"
+            ],
+            "entities": [
+              "entity.system.home"
+            ]
+          }
+        ],
+        "srcEntry": "./ets/entryability/EntryAbility.ets",
+        "startWindowBackground": "$color:start_window_background",
+        "startWindowIcon": "$media:startIcon"
+      }
+    ],
+    "deliveryWithInstall": true,
+    "description": "$string:module_desc",
+    "deviceTypes": [
+      "phone"
+    ],
+    "installationFree": false,
+    "mainElement": "EntryAbility",
+    "name": "entry",
+    "pages": "$profile:main_pages",
+    "requestPermissions": [],
+    "type": "entry"
+  }
+}

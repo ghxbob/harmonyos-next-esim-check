@@ -1,0 +1,10 @@
+{
+  "debugging": {},
+  "dependencies": {},
+  "execution": {},
+  "logging": {
+    "level": "info"
+  },
+  "modelVersion": "5.0.4",
+  "nodeOptions": {}
+}

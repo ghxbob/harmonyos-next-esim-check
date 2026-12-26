@@ -1,0 +1,18 @@
+# Build outputs
+/entry/build/
+/build/
+/.hvigor/
+/.idea/
+/oh_modules/
+/entry/oh_modules/
+
+# Local signing / environment
+local.properties
+*.p12
+*.p7b
+*.cer
+*.csr
+
+# Misc
+.DS_Store
+*.log
