@@ -110,7 +110,6 @@ To verify real eSIM support you must:
 ## Documentation
 
 - [Developer guide (中文)](docs/DEVELOPER_GUIDE.md) — how to add eSIM support detection to your own HarmonyOS app, step by step, with notes and checklist.
-- [新手指导手册 (中文)](docs/agc-beginner-guide.md) — 从 0 到 1 走完开发、调试与发布：AGC 建应用、登记设备、证书与 Profile、Debug 固定 false 的根因与 Release 验证、上架路径，附报错速查与 checklist。
 - OpenHarmony API definition: <https://gitcode.com/openharmony/telephony_core_service/blob/master/interfaces/kits/js/%40ohos.telephony.esim.d.ts>
 - HarmonyOS developer reference: <https://developer.huawei.com/consumer/cn/doc/doccenter-references/api/js-apis-esim>
 
