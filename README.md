@@ -34,8 +34,8 @@ A minimal, zero-permission HarmonyOS NEXT demo app that detects whether the curr
 │       ├── esim/EsimChecker.ets           # ★ core detection logic
 │       └── pages/Index.ets                # conclusion + expression result + links + copy
 ├── docs/
-│   ├── DEVELOPER_GUIDE.md                 # 开发者接入指南（解剖麻雀版）
-│   └── agc-beginner-guide.md              # 新手指导手册：开发→调试→发布全流程
+│   ├── DEVELOPER_GUIDE.md                 # 开发者接入指南
+│   └── ui.jpeg                            # demo截图
 ├── LICENSE                                # MIT
 └── README.md
 ```
