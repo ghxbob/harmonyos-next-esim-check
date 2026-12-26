@@ -41,7 +41,8 @@ function isSupported(slotId: number): boolean;
 1. **同步返回**。它不是 Promise，也不需要 `await`；调用方无异步竞态问题。
 2. **入参 `slotId` 只是接口参数**（0 / 1），用于适配双卡位硬件形态。eSIM 是独立于实体 SIM 卡槽的能力，因此：
    - 规范写法是一行逻辑或：`eSIM.isSupported(0) || eSIM.isSupported(1)`，任一返回 `true` 即判定本机支持；
-   - 结论按整机输出：「本机支持 eSIM」；
+   - 结论按整机输出：「本机支持 eSIM」/「本机不支持 eSIM」，不要写「卡槽1不支持、卡槽2不支持」；
+   - 界面上不必分别列 `slotId=0`、`slotId=1` 两行结果，`||` 短路求值时第二个调用可能根本不执行。
 3. **无权限门槛**。`isSupported` 属于开放能力；真正需要权限的是写卡相关接口：
    - `eSIM.addProfile()` 等需要受限权限 `ohos.permission.SET_TELEPHONY_ESIM_STATE_OPEN`，三方应用不要在未审核时声明，否则会安装失败；
    - `eSIM.getEid()` 等为系统接口，三方应用调用会被拒绝（错误码 202）。
@@ -113,7 +114,9 @@ private conclusionText(): string {
 }
 ```
 
-界面中间用一行表达式 + 返回值徽标展示原始结果，不按卡槽拆行：
+界面中间用一行表达式加返回值徽标展示原始结果，不按卡槽拆行。运行效果见下图（Release 版真机）：
+
+<p align="center"><img src="ui.jpeg" alt="eSIM Checker 运行效果（Release 版真机）" width="320"></p>
 
 ```typescript
 // eSIM.isSupported(0) || eSIM.isSupported(1)   [ true ]
@@ -135,7 +138,7 @@ private openLink(url: string): void {
 // 显性提示：Debug 版本下 eSIM.isSupported 固定返回 false；Release 版本下根据设备实际支持情况返回。
 ```
 
-### 为什么「第二次」操作不要写在 `aboutToAppear`
+### 关于检测时机
 
 `aboutToAppear` 里可以发起首次检测；`EsimChecker.check()` 为同步方法，直接赋值即可。若封装成异步（例如后续追加异步接口），注意回调时先做 `this.result !== null` 判空。
 
@@ -210,7 +213,7 @@ hdc shell "bm dump -n com.ghx.eSimCheck | grep -E 'appProvisionType|appId'"
 | 表达式 | `eSIM.isSupported(0) \|\| eSIM.isSupported(1)` = `true` |
 | Debug 版对照 | 同一台机器结论「本机不支持 eSIM」，表达式结果 `false` |
 
-> Debug 与 Release 结论相反，是实证：**返回 false 不一定代表设备不支持，先确认包是 Release 版。**
+> 同一台机器 Debug 与 Release 结论相反：**返回 false 不一定代表设备不支持，先确认包是 Release 版。**
 
 ---
 
@@ -227,5 +230,5 @@ hdc shell "bm dump -n com.ghx.eSimCheck | grep -E 'appProvisionType|appId'"
 
 - OpenHarmony eSIM API：https://gitcode.com/openharmony/telephony_core_service/blob/master/interfaces/kits/js/%40ohos.telephony.esim.d.ts
 - 开发文档：https://developer.huawei.com/consumer/cn/doc/doccenter-references/api/js-apis-esim
-- 样例工程：`eSIMChecker/`（含 `EsimChecker.ets` 封装、`Index.ets` 页面、`README.md`）
+- 样例工程：本仓库（`EsimChecker.ets` 封装、`Index.ets` 页面，入口见根目录 `README.md`）
 - AGC 控制台操作（新建项目、添加设备 UDID、申请证书与 Profile）请参考华为开发者联盟 AppGallery Connect 官方文档

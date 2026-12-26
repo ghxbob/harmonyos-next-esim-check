@@ -1,55 +1,55 @@
 # HarmonyOS Next eSIM Checker
 
-A minimal, zero-permission HarmonyOS NEXT demo app that detects whether the current device supports **eSIM**, using the standard Telephony Kit API `eSIM.isSupported(slotId)` (available since API 18 / HarmonyOS 5.1.0). The canonical check is a single short-circuit OR expression: `eSIM.isSupported(0) || eSIM.isSupported(1)`.
+一个最小化的 HarmonyOS NEXT 示例应用：调用 Telephony Kit 标准接口 `eSIM.isSupported`，以规范写法 `eSIM.isSupported(0) || eSIM.isSupported(1)` 判断本机是否支持 eSIM。**无需任何权限**，结论以整机一句呈现（「本机支持 eSIM」/「本机不支持 eSIM」）。接口自 API 18（HarmonyOS 5.1.0）起可用。
 
-一个最小化的 HarmonyOS NEXT 示例应用：调用 OpenHarmony Telephony Kit 标准接口 `eSIM.isSupported`，以规范写法 `eSIM.isSupported(0) || eSIM.isSupported(1)` 判断本机是否支持 eSIM。**无需任何权限**，结论以整机一句呈现（`本机支持 eSIM` / `本机不支持 eSIM`）。
+<p align="center"><img src="docs/ui.jpeg" alt="eSIM Checker 运行效果（Release 版真机）" width="320"></p>
 
-## Features
+> 上图为 Release 版在真机上的运行效果。注意：**Debug 版下 `eSIM.isSupported()` 固定返回 `false`**，同一台机器会显示「本机不支持 eSIM」，这是官方文档写明的行为，不是代码或硬件问题。验证真实结论必须用 Release 版，见下文。
 
-- Detects eSIM support with the canonical expression `eSIM.isSupported(0) || eSIM.isSupported(1)` (short-circuit OR) and reports **one whole-device conclusion**: `本机支持 eSIM` / `本机不支持 eSIM` / `无法确认本机是否支持 eSIM（检测有失败项，见明细）`.
-- Shows the expression and its boolean result in a single line — no per-slot rows, because eSIM is independent of physical SIM slots.
-- Strictly distinguishes "not supported" from "call failed" (invalid parameter, service connection failure, system internal error).
-- One-tap **重新检测** (re-check) and **复制检测结果** (copy result text) placed in a single row.
-- Built-in links to the OpenHarmony eSIM API definition and the HarmonyOS developer reference, plus an explicit warning that **`eSIM.isSupported()` always returns `false` in Debug builds** — you must verify with a **Release** build.
-- No `requestPermissions` declared. Does not touch `eSIM.addProfile()` (restricted permission) or system APIs such as `eSIM.getEid()`.
+## 功能
 
-## Requirements
+- 一行表达式 `eSIM.isSupported(0) || eSIM.isSupported(1)`（短路求值）判定整机是否支持 eSIM，结论只给一句，不按卡槽拆分——eSIM 独立于实体 SIM 卡槽。
+- 区分「不支持」与「调用失败」：接口抛错（参数无效、服务连接失败、系统内部错误）时显示「无法确认」，不会误报「不支持」。
+- 「重新检测」「复制检测结果」两个按钮；页面内置 OpenHarmony API 定义与华为开发文档链接，并显性提示 Debug 固定返回 `false`。
+- 不声明任何权限；不调用需要受限权限的 `eSIM.addProfile()`，也不调用系统接口 `eSIM.getEid()`。
 
-| Item | Value |
+## 环境要求
+
+| 项目 | 要求 |
 |---|---|
-| SDK | HarmonyOS SDK, `compatibleSdkVersion 5.1.0(18)`, `targetSdkVersion 6.0.0(20)` |
-| Toolchain | DevEco Studio or HarmonyOS Command Line Tools (`hvigorw`, `hdc`, `ohpm`) |
-| Device | HarmonyOS NEXT phone with Developer mode enabled |
+| SDK | HarmonyOS SDK，`compatibleSdkVersion 5.1.0(18)`，`targetSdkVersion 6.0.0(20)` |
+| 工具链 | DevEco Studio，或 HarmonyOS Command Line Tools（`hvigorw`、`hdc`、`ohpm`） |
+| 设备 | 已开启开发者模式的 HarmonyOS NEXT 手机 |
 
-## Project structure
+## 工程结构
 
 ```text
 .
 ├── AppScope/app.json5                     # bundleName: com.ghx.eSimCheck
-├── build-profile.json5                    # signingConfigs left EMPTY — configure your own signing
+├── build-profile.json5                    # signingConfigs 留空，签名材料自备
 ├── entry/src/main/
-│   ├── module.json5                       # no permissions declared
+│   ├── module.json5                       # 未声明任何权限
 │   └── ets/
 │       ├── entryability/EntryAbility.ets
-│       ├── esim/EsimChecker.ets           # ★ core detection logic
-│       └── pages/Index.ets                # conclusion + expression result + links + copy
+│       ├── esim/EsimChecker.ets           # 核心检测逻辑
+│       └── pages/Index.ets                # 结论、表达式结果、链接、复制
 ├── docs/
 │   ├── DEVELOPER_GUIDE.md                 # 开发者接入指南
-│   └── ui.jpeg                            # demo截图
+│   └── ui.jpeg                            # 运行效果截图
 ├── LICENSE                                # MIT
 └── README.md
 ```
 
-## Quick start
+## 快速开始
 
-1. Clone this repository and open it with DevEco Studio, or build from the command line:
+1. 克隆仓库，用 DevEco Studio 打开，或命令行编译：
 
    ```bash
-   # hvigorw is in <Command Line Tools>/bin; hdc is in sdk/default/openharmony/toolchains
+   # hvigorw 在 Command Line Tools 的 bin 目录，hdc 在 sdk/default/openharmony/toolchains
    hvigorw assembleHap --mode module -p product=default -p buildMode=debug
    ```
 
-2. Configure signing in DevEco Studio (**File → Project Structure → Signing Configs**, automatic signing with your Huawei ID) or fill `app.signingConfigs` in `build-profile.json5` manually:
+2. 配置签名：在 DevEco Studio 里走 **File → Project Structure → Signing Configs** 自动签名，或手动填 `build-profile.json5` 的 `app.signingConfigs`，并给 `default` product 加上 `"signingConfig": "default"`：
 
    ```json5
    "signingConfigs": [{
@@ -67,52 +67,52 @@ A minimal, zero-permission HarmonyOS NEXT demo app that detects whether the curr
    }]
    ```
 
-   Also add `"signingConfig": "default"` to the `default` product. Signing material is intentionally excluded from this repository (see `.gitignore`).
+   签名材料不进仓库（见 `.gitignore`），每人用自己的。
 
-3. Build, install and launch:
+3. 构建、安装、启动：
 
    ```bash
-   hdc uninstall com.ghx.eSimCheck   # if an old build with a different signature is installed
+   hdc uninstall com.ghx.eSimCheck   # 若装过不同签名的旧包，先卸载
    hdc install entry/build/default/outputs/default/entry-default-signed.hap
    hdc shell aa start -a EntryAbility -b com.ghx.eSimCheck
-   hdc shell hilog -x | grep A00003  # runtime logs, tag eSIMChecker
+   hdc shell hilog -x | grep A00003  # 运行日志，tag 为 eSIMChecker
    ```
 
-## ⚠️ Important: Debug build always returns `false`
+## 注意：Debug 版固定返回 false
 
-| Build | `eSIM.isSupported()` |
+| 构建 | `eSIM.isSupported()` |
 |---|---|
-| Debug (debug certificate + debug profile) | **Always `false`** — regardless of the real hardware capability |
-| Release (release certificate + DeviceRelease / Release profile) | Returns the actual capability of the device |
+| Debug（调试证书 + 调试 Profile） | **固定 `false`**，与硬件实际能力无关 |
+| Release（发布证书 + 指定设备发布/发布 Profile） | 按设备实际支持情况返回 |
 
-Verified on the same physical phone (HUAWEI Pura X View, `VOL-AL00`):
+同一台真机（HUAWEI Pura X View，VOL-AL00）实测：
 
-- Debug build → conclusion `本机不支持 eSIM`, `isSupported(0) || isSupported(1) = false`
-- Release build (release cert + DeviceRelease profile with the device UDID whitelisted) → conclusion `本机支持 eSIM`, `isSupported(0) || isSupported(1) = true`
+- Debug 版 → 「本机不支持 eSIM」，`isSupported(0) || isSupported(1) = false`
+- Release 版（发布证书 + 指定设备发布 Profile，设备 UDID 在白名单内）→ 「本机支持 eSIM」，表达式结果 `true`
 
-To verify real eSIM support you must:
+要验证真实结论：
 
-1. Configure **Release** signing (release certificate + DeviceRelease profile, or Release profile for distribution);
-2. `hvigorw assembleHap --mode module -p product=default -p buildMode=release`;
-3. **Uninstall** the debug build first (same bundle name with a different signature cannot be updated in place), then `hdc install` the release HAP;
-4. Check `hdc shell "bm dump -n com.ghx.eSimCheck | grep appProvisionType"` → expect `"release"`.
+1. 配发布签名（发布证书 + 指定设备发布 Profile；对外分发用发布 Profile）；
+2. `./hvigorw assembleHap --mode module -p product=default -p buildMode=release`；
+3. 先卸载 Debug 版（同包名换签名不能覆盖安装），再 `hdc install` Release 包；
+4. `hdc shell "bm dump -n com.ghx.eSimCheck | grep appProvisionType"`，应看到 `"release"`。
 
-## Notes & caveats
+## 说明
 
-- `eSIM.isSupported(slotId)` is **synchronous** and throws `BusinessError` on failure: `401` invalid parameter, `3120001` service connection failed, `3120002` system internal error.
-- Only `slotId` values `0` and `1` are valid. To decide whether the device supports eSIM, use the OR expression `eSIM.isSupported(0) || eSIM.isSupported(1)`; because `||` short-circuits, the second call is skipped when the first already returns `true`.
-- `isSupported` tells whether the device supports eSIM — it does **not** mean an eSIM profile is provisioned or active. Use `sim.hasSimCard(slotId)` / `sim.isSimActive(slotId)` as auxiliary signals.
-- `eSIM.addProfile()` requires restricted permission `ohos.permission.SET_TELEPHONY_ESIM_STATE_OPEN` (requires AGC review); `eSIM.getEid()` is a system API unavailable to third-party apps.
-- Typical signing/installation errors seen during development:
-  - `11111002 Certificates Error` on `SignHap` — certificate does not match the private key in the `.p12`, or the certificate chain is invalid.
-  - `9568423 device is unauthorized` on install — the device UDID is not listed in the profile.
+- `eSIM.isSupported(slotId)` 是同步接口，失败抛 `BusinessError`：`401` 参数无效，`3120001` 服务连接失败，`3120002` 系统内部错误。
+- `slotId` 只允许 `0`、`1`。判定整机是否支持就用逻辑或表达式；`||` 短路求值，前者为 `true` 时不再调用后者。
+- `isSupported` 只回答设备支不支持 eSIM，不代表已开通号码。是否插卡、是否激活可用 `sim.hasSimCard(slotId)`、`sim.isSimActive(slotId)` 辅助判断。
+- `eSIM.addProfile()` 需要受限权限 `ohos.permission.SET_TELEPHONY_ESIM_STATE_OPEN`（需 AGC 审核）；`eSIM.getEid()` 是系统接口，三方应用不可用。
+- 开发中实际遇到的两个报错：
+  - 签名阶段 `11111002 Certificates Error`：证书与 `.p12` 私钥不是同一把，或证书链有问题；
+  - 安装阶段 `9568423 device is unauthorized`：设备 UDID 不在 Profile 白名单里。
 
-## Documentation
+## 文档
 
-- [Developer guide (中文)](docs/DEVELOPER_GUIDE.md) — how to add eSIM support detection to your own HarmonyOS app, step by step, with notes and checklist.
-- OpenHarmony API definition: <https://gitcode.com/openharmony/telephony_core_service/blob/master/interfaces/kits/js/%40ohos.telephony.esim.d.ts>
-- HarmonyOS developer reference: <https://developer.huawei.com/consumer/cn/doc/doccenter-references/api/js-apis-esim>
+- [开发者接入指南](docs/DEVELOPER_GUIDE.md)：把 eSIM 支持检测接进自己应用的完整说明，含注意事项与排查清单。
+- OpenHarmony API 定义：<https://gitcode.com/openharmony/telephony_core_service/blob/master/interfaces/kits/js/%40ohos.telephony.esim.d.ts>
+- 华为开发文档：<https://developer.huawei.com/consumer/cn/doc/doccenter-references/api/js-apis-esim>
 
-## License
+## 协议
 
 [MIT](LICENSE)
