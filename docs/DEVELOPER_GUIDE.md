@@ -1,4 +1,4 @@
-# 鸿蒙应用检测本机是否支持 eSIM —— 开发者指南（解剖麻雀版）
+# 鸿蒙应用检测本机是否支持 eSIM —— 开发者指南
 
 > 适用对象：需要在 HarmonyOS NEXT 应用中内置「本机是否支持 eSIM」检测能力的开发者
 > 配套样例：`eSIMChecker`（包名 `com.ghx.eSimCheck`，纯 ArkTS，零权限）
@@ -18,8 +18,7 @@
 | 需要什么权限？ | **无需任何权限**，`module.json5` 的 `requestPermissions` 可留空 |
 | 规范写法？ | `eSIM.isSupported(0) \|\| eSIM.isSupported(1)`，一行短路求值，任一为 `true` 即支持；不要写成两行分别判定 `slotId=0` / `slotId=1` |
 | 从哪个版本可用？ | API 18（HarmonyOS 5.1.0）起 |
-| 怎么表述结论？ | 只输出**整机一句**：`本机支持 eSIM` / `本机不支持 eSIM`；eSIM 独立于实体 SIM 卡槽，**不要**写成「卡槽1不支持 / 卡槽2不支持」 |
-| 最大的坑？ | **Debug 版本下 `isSupported` 固定返回 `false`**；必须用 Release 版本（发布签名 + Release/DeviceRelease Profile）实测 |
+| 注意 | **Debug 版本下 `isSupported` 固定返回 `false`**；必须用 Release 版本（发布签名 + Release/DeviceRelease Profile）实测 |
 | 出错怎么办？ | `try/catch` 捕获 `BusinessError`，错误码 `401` / `3120001` / `3120002`；「调用失败」不得当成「不支持」 |
 
 ---
@@ -42,8 +41,7 @@ function isSupported(slotId: number): boolean;
 1. **同步返回**。它不是 Promise，也不需要 `await`；调用方无异步竞态问题。
 2. **入参 `slotId` 只是接口参数**（0 / 1），用于适配双卡位硬件形态。eSIM 是独立于实体 SIM 卡槽的能力，因此：
    - 规范写法是一行逻辑或：`eSIM.isSupported(0) || eSIM.isSupported(1)`，任一返回 `true` 即判定本机支持；
-   - 结论按整机输出：「本机支持 eSIM」，不要写「卡槽1不支持 eSIM，卡槽2不支持 eSIM」；
-   - 界面上不需要、也不应分别列出 `slotId=0`、`slotId=1` 两行原始结果；`||` 为短路求值，`isSupported(0)` 已为 `true` 时第二个调用不会执行。
+   - 结论按整机输出：「本机支持 eSIM」；
 3. **无权限门槛**。`isSupported` 属于开放能力；真正需要权限的是写卡相关接口：
    - `eSIM.addProfile()` 等需要受限权限 `ohos.permission.SET_TELEPHONY_ESIM_STATE_OPEN`，三方应用不要在未审核时声明，否则会安装失败；
    - `eSIM.getEid()` 等为系统接口，三方应用调用会被拒绝（错误码 202）。
@@ -103,13 +101,12 @@ export class EsimChecker {
 
 > 说明：`eSIM.isSupported` 是同步接口，封装层也保持同步即可；异常收敛到 `error` 字段，不向界面抛出。
 
-### 第三步：按「整机一句」输出结论
+### 第三步：按「整机」输出结论
 
 ```typescript
 private conclusionText(): string {
   if (this.result === null) return '正在检测…';
-  if (this.result.deviceSupportsEsim) return '本机支持 eSIM';   // 不展开卡槽
-  // 只有调用成功且结果为 false，才敢说「不支持」
+  if (this.result.deviceSupportsEsim) return '本机支持 eSIM';   // 只有调用成功且结果为 false，才敢说「不支持」
   return this.result.error.length > 0
     ? '无法确认本机是否支持 eSIM（检测有失败项，见明细）'
     : '本机不支持 eSIM';
@@ -151,13 +148,6 @@ private openLink(url: string): void {
 | 1 | **Debug 固定返回 false** | Debug 构建（调试签名/调试 Profile）下 `eSIM.isSupported()` 恒为 `false`。同一台 VOL-AL00/Pura X View：debug 版报「本机不支持 eSIM」，改用 Release 版后报「本机支持 eSIM」，`isSupported(0) \|\| isSupported(1) = true`。**验证支持能力必须以 Release 版本实测为准**。 |
 | 2 | **Release 版本要装得上** | 需要「Release 证书 + Release Profile（release 或 device-release 类型）」。设备调测用 `DeviceRelease` Profile（需在 AGC 把设备 UDID 加入白名单）；对外分发/上架用 Release Profile（无需 UDID）。 |
 | 3 | **证书与私钥必须同源** | `.cer`（或 `.cer` 证书链）必须由 `build-profile.json5` 里 `storeFile` 指向的 `.p12` 中 `keyAlias` 对应私钥签发。可用下面方法自检：`openssl x509 -in cert.pem -noout -pubkey` 的 SHA-256 应等于 p12 内私钥公钥；若不一致，`SignHap` 会报 `11111002 Certificates Error`。 |
-| 4 | **换证书/Profile 要卸载旧包** | Debug 版与 Release 版同包名不同签名，直接覆盖安装通常失败；先 `hdc uninstall com.xxx`，再 `hdc install`。 |
-| 5 | **`isSupported` 失败≠不支持** | 用 `try/catch` 捕获 `BusinessError`；只有调用成功且 `isSupported(0) \|\| isSupported(1)` 为 `false` 才输出「本机不支持 eSIM」，否则输出「无法确认」。 |
-| 6 | **错误码含义** | `401` 参数无效（slotId 只允许 0/1）；`3120001` 服务连接失败；`3120002` 系统内部错误。 |
-| 7 | **不要声明写卡权限** | `ohos.permission.SET_TELEPHONY_ESIM_STATE_OPEN` 需 AGC 审核，仅做检测不要声明；`getEid()` 等系统接口三方不可用（202）。 |
-| 8 | **API 版本兼容** | `isSupported` 自 API 18 起；`compatibleSdkVersion` 低于 18 的工程调用会编译或运行期失败。 |
-| 9 | **文案与写法口径** | 只输出整机结论（「本机支持 eSIM」/「本机不支持 eSIM」）；统一写 `eSIM.isSupported(0) \|\| eSIM.isSupported(1)`，不要写成两行分别判定 `slotId=0` / `slotId=1`，也不要写成「卡槽1不支持 eSIM、卡槽2不支持 eSIM」。 |
-| 10 | **签名密码别硬拷** | `build-profile.json5` 中 `keyPassword`/`storePassword` 可能是本机加密串，换机器需在本机重新配置签名；不要提交真实密钥库到代码仓。 |
 
 ---
 
@@ -220,7 +210,7 @@ hdc shell "bm dump -n com.ghx.eSimCheck | grep -E 'appProvisionType|appId'"
 | 表达式 | `eSIM.isSupported(0) \|\| eSIM.isSupported(1)` = `true` |
 | Debug 版对照 | 同一台机器结论「本机不支持 eSIM」，表达式结果 `false` |
 
-> Debug 与 Release 结论相反，是本次「解剖麻雀」最关键的实证：**返回 false 不一定代表设备不支持，先确认包是 Release 版。**
+> Debug 与 Release 结论相反，是实证：**返回 false 不一定代表设备不支持，先确认包是 Release 版。**
 
 ---
 
@@ -229,11 +219,6 @@ hdc shell "bm dump -n com.ghx.eSimCheck | grep -E 'appProvisionType|appId'"
 - [ ] 包是 Release 构建吗？`bm dump` 看 `appProvisionType` 是否为 `release`
 - [ ] Release Profile 是否把当前设备 UDID 加进 `debug-info.device-ids`？（DeviceRelease 必须）
 - [ ] `.cer` 叶子公钥与 p12 私钥匹配吗？（不一致报 `11111002`）
-- [ ] 页面结论是否为整机一句、未写「卡槽X不支持」？
-- [ ] 判断写法是否为 `eSIM.isSupported(0) || eSIM.isSupported(1)` 一行，而不是分两行判定？
-- [ ] 调用失败是否与「不支持」分开处理？
-- [ ] 是否误声明了受限权限 / 误调系统接口？
-- [ ] 换签名后是否卸载了旧包？
 - [ ] (可选) 日志：`hilog -x | grep A00003` 或自设 tag `eSIMChecker`
 
 ---
