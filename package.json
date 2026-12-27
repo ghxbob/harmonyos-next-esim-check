@@ -1,0 +1,12 @@
+{
+  "name": "harmonyos-next-esim-checker",
+  "private": true,
+  "type": "module",
+  "description": "PC-side unit tests for the pure eSIM conclusion classifier (no device required)",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  }
+}

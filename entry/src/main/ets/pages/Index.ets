@@ -8,15 +8,17 @@
  * debug/release 返回差异提示、参考链接，并可一键复制结果文本。
  */
 import { common } from '@kit.AbilityKit';
-import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
+import { BusinessError, deviceInfo, pasteboard } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { EsimCheckResult, EsimChecker } from '../esim/EsimChecker';
+import { classify, EsimConclusion } from '../esim/EsimClassifier';
 
 const TAG: string = 'eSIMChecker';
 const DOMAIN: number = 0x0003;
 
 const API_URL: string = 'https://gitcode.com/openharmony/telephony_core_service/blob/master/interfaces/kits/js/%40ohos.telephony.esim.d.ts';
 const DOC_URL: string = 'https://developer.huawei.com/consumer/cn/doc/doccenter-references/api/js-apis-esim';
+const MODELS_URL: string = 'https://consumer.huawei.com/cn/support/content/zh-cn16073553/?source=weknow';
 
 @Entry
 @Component
@@ -33,23 +35,55 @@ struct Index {
     this.result = EsimChecker.check();
   }
 
-  /** 整机结论：eSIM 独立于实体 SIM 卡槽，只给出一句整机判断 */
-  private conclusionText(): string {
+  /** 判定逻辑全部由纯函数 EsimClassifier.classify 完成，页面只做枚举→文案映射 */
+  private conclusion(): EsimConclusion | null {
     if (this.result === null) {
-      return '正在检测…';
+      return null;
     }
-    if (this.result.deviceSupportsEsim) {
-      return '本机支持 eSIM';
+    return classify(this.result.deviceSupportsEsim, this.result.error, this.result.provisionType);
+  }
+
+  private conclusionText(): string {
+    const c: EsimConclusion | null = this.conclusion();
+    switch (c) {
+      case EsimConclusion.SUPPORTED:
+        return '本机支持 eSIM';
+      case EsimConclusion.NOT_SUPPORTED:
+        return '本机不支持 eSIM';
+      case EsimConclusion.UNKNOWN_CALL_FAILED:
+        return '无法确认本机是否支持 eSIM（接口调用失败）';
+      case EsimConclusion.UNKNOWN_DEBUG_UNTRUSTED:
+        return '无法确认本机是否支持 eSIM（Debug 版结果不可信）';
+      default:
+        return '正在检测…';
     }
-    return this.result.error.length > 0 ?
-      '无法确认本机是否支持 eSIM（检测有失败项，见明细）' : '本机不支持 eSIM';
   }
 
   private conclusionColor(): string {
-    if (this.result === null) {
-      return '#666666';
+    const c: EsimConclusion | null = this.conclusion();
+    switch (c) {
+      case EsimConclusion.SUPPORTED:
+        return '#1A7F37';
+      case EsimConclusion.NOT_SUPPORTED:
+        return '#C7000B';
+      case EsimConclusion.UNKNOWN_CALL_FAILED:
+      case EsimConclusion.UNKNOWN_DEBUG_UNTRUSTED:
+        return '#8A5A00';
+      default:
+        return '#666666';
     }
-    return this.result.deviceSupportsEsim ? '#1A7F37' : '#C7000B';
+  }
+
+  /** 结论卡片内的补充说明：解释「为什么无法确认」 */
+  private conclusionHint(): string {
+    const c: EsimConclusion | null = this.conclusion();
+    if (c === EsimConclusion.UNKNOWN_CALL_FAILED && this.result !== null) {
+      return this.result.error;
+    }
+    if (c === EsimConclusion.UNKNOWN_DEBUG_UNTRUSTED) {
+      return 'Debug 版本下 eSIM.isSupported 固定返回 false，不能据此判定本机不支持；请以 Release 版本实测为准。';
+    }
+    return '';
   }
 
   private expressionText(): string {
@@ -72,12 +106,42 @@ struct Index {
     return this.result.deviceSupportsEsim ? '#1A7F37' : '#666666';
   }
 
+  /** 设备信息行：机型 / 系统版本 / 包类型 */
+  private deviceText(): string {
+    const market: string = deviceInfo.marketName.length > 0 ? deviceInfo.marketName : deviceInfo.brand;
+    const model: string = deviceInfo.productModel.length > 0 ? `（${deviceInfo.productModel}）` : '';
+    return `${market}${model}`;
+  }
+
+  private osText(): string {
+    const os: string = deviceInfo.osFullName.length > 0 ? deviceInfo.osFullName : deviceInfo.displayVersion;
+    return `${os}（API ${deviceInfo.sdkApiVersion}）`;
+  }
+
+  private provisionText(): string {
+    if (this.result === null) {
+      return '';
+    }
+    switch (this.result.provisionType) {
+      case 'debug':
+        return 'Debug（调试签名）';
+      case 'release':
+        return 'Release（发布签名）';
+      default:
+        return 'unknown';
+    }
+  }
+
   private summaryText(): string {
     if (this.result === null) {
       return '';
     }
     const lines: string[] = [];
-    lines.push(`HarmonyOS Next eSIM Checker 检测结果 ${new Date(this.result.checkedAt).toLocaleString()}`);
+    lines.push('HarmonyOS Next eSIM Checker 检测结果');
+    lines.push(`设备：${this.deviceText()}`);
+    lines.push(`系统：${this.osText()}`);
+    lines.push(`包类型：${this.provisionText()}`);
+    lines.push(`检测时间：${new Date(this.result.checkedAt).toLocaleString()}`);
     lines.push(`结论：${this.conclusionText()}`);
     lines.push(this.expressionText());
     if (this.result.error.length > 0) {
@@ -126,12 +190,16 @@ struct Index {
               .fontSize(12)
               .fontColor('#888888')
               .textAlign(TextAlign.Center)
-            if (this.result.error.length > 0) {
-              Text(this.result.error)
+            if (this.conclusionHint().length > 0) {
+              Text(this.conclusionHint())
                 .fontSize(12)
-                .fontColor('#C7000B')
+                .fontColor('#8A5A00')
                 .textAlign(TextAlign.Center)
             }
+            Text(`${this.deviceText()} · ${this.osText()}`)
+              .fontSize(11)
+              .fontColor('#999999')
+              .textAlign(TextAlign.Center)
           }
         }
         .width('100%')
@@ -197,11 +265,12 @@ struct Index {
         .borderRadius(10)
         .alignItems(HorizontalAlign.Start)
 
-        Row({ space: 24 }) {
+        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center }) {
           Text('OpenHarmony eSIM API')
             .fontSize(14)
             .fontColor('#0A59F7')
             .decoration({ type: TextDecorationType.Underline })
+            .margin({ left: 10, right: 10, top: 4, bottom: 4 })
             .onClick(() => {
               this.openLink(API_URL);
             })
@@ -209,12 +278,20 @@ struct Index {
             .fontSize(14)
             .fontColor('#0A59F7')
             .decoration({ type: TextDecorationType.Underline })
+            .margin({ left: 10, right: 10, top: 4, bottom: 4 })
             .onClick(() => {
               this.openLink(DOC_URL);
             })
+          Text('华为支持 eSIM 机型')
+            .fontSize(14)
+            .fontColor('#0A59F7')
+            .decoration({ type: TextDecorationType.Underline })
+            .margin({ left: 10, right: 10, top: 4, bottom: 4 })
+            .onClick(() => {
+              this.openLink(MODELS_URL);
+            })
         }
         .width('100%')
-        .justifyContent(FlexAlign.Center)
 
         Text('说明：isSupported 为同步接口，API 18 起，无需权限；eSIM 独立于实体 SIM 卡槽，入参 slotId 仅为接口参数，' +
           '判断整机是否支持用 isSupported(0) || isSupported(1)。' +

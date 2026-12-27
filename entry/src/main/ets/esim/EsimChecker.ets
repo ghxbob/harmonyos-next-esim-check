@@ -25,6 +25,7 @@
  *   https://gitcode.com/openharmony/telephony_core_service/blob/master/interfaces/kits/js/%40ohos.telephony.esim.d.ts
  */
 import { eSIM } from '@kit.TelephonyKit';
+import { bundleManager } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
@@ -35,6 +36,8 @@ const DOMAIN: number = 0x0003;
 export interface EsimCheckResult {
   /** eSIM.isSupported(0) || eSIM.isSupported(1) 的结果；调用抛错时为 false 且 error 非空 */
   deviceSupportsEsim: boolean;
+  /** 本应用包类型：'debug'（调试签名，isSupported 固定返回 false）/ 'release' / 'unknown' */
+  provisionType: string;
   checkedAt: number;
   /** 调用失败信息，空串表示调用成功 */
   error: string;
@@ -58,13 +61,32 @@ export class EsimChecker {
       hilog.error(DOMAIN, TAG, '%{public}s', error);
     }
 
+    const provisionType: string = EsimChecker.getProvisionType();
     const result: EsimCheckResult = {
       deviceSupportsEsim: deviceSupportsEsim,
+      provisionType: provisionType,
       checkedAt: Date.now(),
       error: error
     };
-    hilog.info(DOMAIN, TAG, 'check done: isSupported(0) || isSupported(1) = %{public}s',
-      `${deviceSupportsEsim}`);
+    hilog.info(DOMAIN, TAG, 'check done: isSupported(0) || isSupported(1) = %{public}s, provisionType=%{public}s',
+      `${deviceSupportsEsim}`, provisionType);
     return result;
+  }
+
+  /**
+   * 读取本应用包类型（debug / release）。
+   * Debug 版下 isSupported 固定返回 false，用于区分「不支持」与「Debug 结果不可信」。
+   */
+  private static getProvisionType(): string {
+    try {
+      const info: bundleManager.BundleInfo =
+        bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION);
+      return info.appInfo.appProvisionType;
+    } catch (err) {
+      const be = err as BusinessError;
+      hilog.warn(DOMAIN, TAG, 'get appProvisionType failed: code=%{public}d, message=%{public}s',
+        be.code, be.message);
+      return 'unknown';
+    }
   }
 }

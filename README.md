@@ -1,16 +1,21 @@
 # HarmonyOS Next eSIM Checker
 
-一个最小化的 HarmonyOS NEXT 示例应用：调用 Telephony Kit 标准接口 `eSIM.isSupported`，以规范写法 `eSIM.isSupported(0) || eSIM.isSupported(1)` 判断本机是否支持 eSIM。**无需任何权限**，结论以整机一句呈现（「本机支持 eSIM」/「本机不支持 eSIM」）。接口自 API 18（HarmonyOS 5.1.0）起可用。
+一个最小化的 HarmonyOS NEXT 示例应用：调用 Telephony Kit 标准接口 `eSIM.isSupported`，以规范写法 `eSIM.isSupported(0) || eSIM.isSupported(1)` 判断本机是否支持 eSIM。**无需任何权限**，结论以整机一句呈现。接口自 API 18（HarmonyOS 5.1.0）起可用。判定逻辑抽成纯函数并配 PC 端单元测试，`npm test` 即可验证。
 
 <p align="center"><img src="docs/ui.jpeg" alt="eSIM Checker 运行效果（Release 版真机）" width="320"></p>
 
-> 上图为 Release 版在真机上的运行效果。注意：**Debug 版下 `eSIM.isSupported()` 固定返回 `false`**，同一台机器会显示「本机不支持 eSIM」，这是官方文档写明的行为，不是代码或硬件问题。验证真实结论必须用 Release 版，见下文。
+> 上图为 Release 版真机效果。**Debug 版下 `eSIM.isSupported()` 固定返回 `false`**（官方文档原文），本应用会识别包类型并显示「无法确认（Debug 版结果不可信）」，不会误报「不支持」。验证真实结论必须用 Release 版，见下文。
 
 ## 功能
 
-- 一行表达式 `eSIM.isSupported(0) || eSIM.isSupported(1)`（短路求值）判定整机是否支持 eSIM，结论只给一句，不按卡槽拆分——eSIM 独立于实体 SIM 卡槽。
-- 区分「不支持」与「调用失败」：接口抛错（参数无效、服务连接失败、系统内部错误）时显示「无法确认」，不会误报「不支持」。
-- 「重新检测」「复制检测结果」两个按钮；页面内置 OpenHarmony API 定义与华为开发文档链接，并显性提示 Debug 固定返回 `false`。
+- 一行表达式 `eSIM.isSupported(0) || eSIM.isSupported(1)`（短路求值）判定整机是否支持 eSIM，不按卡槽拆分——eSIM 独立于实体 SIM 卡槽。
+- 四态结论，严格区分「不支持」与「无法确认」：
+  - `本机支持 eSIM`
+  - `本机不支持 eSIM`（Release 版、调用成功、结果 `false`）
+  - `无法确认本机是否支持 eSIM（接口调用失败）`（接口抛 `BusinessError`）
+  - `无法确认本机是否支持 eSIM（Debug 版结果不可信）`（`appProvisionType` 为 `debug`，`isSupported` 恒为 `false`）
+- 页面显示表达式与布尔结果、机型与系统版本；「重新检测」「复制检测结果」一排两钮，复制的纯文本报告含机型（市场名+产品型号）、系统版本与 API 级别、包类型（Debug/Release）、检测时间、结论与表达式结果。
+- 内置三条链接：OpenHarmony eSIM API 定义、华为开发文档、华为官方支持 eSIM 机型清单；并显性提示 Debug 固定返回 `false`。
 - 不声明任何权限；不调用需要受限权限的 `eSIM.addProfile()`，也不调用系统接口 `eSIM.getEid()`。
 
 ## 环境要求
@@ -18,7 +23,7 @@
 | 项目 | 要求 |
 |---|---|
 | SDK | HarmonyOS SDK，`compatibleSdkVersion 5.1.0(18)`，`targetSdkVersion 6.0.0(20)` |
-| 工具链 | DevEco Studio，或 HarmonyOS Command Line Tools（`hvigorw`、`hdc`、`ohpm`） |
+| 工具链 | DevEco Studio，或 HarmonyOS Command Line Tools（`hvigorw`、`hdc`、`ohpm`）；跑单元测试需 Node.js ≥ 22.6 |
 | 设备 | 已开启开发者模式的 HarmonyOS NEXT 手机 |
 
 ## 工程结构
@@ -31,11 +36,16 @@
 │   ├── module.json5                       # 未声明任何权限
 │   └── ets/
 │       ├── entryability/EntryAbility.ets
-│       ├── esim/EsimChecker.ets           # 核心检测逻辑
-│       └── pages/Index.ets                # 结论、表达式结果、链接、复制
+│       ├── esim/
+│       │   ├── EsimClassifier.ts          # 纯函数分类器（零系统依赖，有单元测试）
+│       │   └── EsimChecker.ets            # 只调系统接口：isSupported + appProvisionType
+│       └── pages/Index.ets                # 结论、表达式结果、链接、复制报告
+├── tests/
+│   └── EsimClassifier.test.mjs            # PC 端单元测试，无需真机
 ├── docs/
 │   ├── DEVELOPER_GUIDE.md                 # 开发者接入指南
 │   └── ui.jpeg                            # 运行效果截图
+├── package.json                           # npm test 入口
 ├── LICENSE                                # MIT
 └── README.md
 ```
@@ -78,6 +88,23 @@
    hdc shell hilog -x | grep A00003  # 运行日志，tag 为 eSIMChecker
    ```
 
+## 纯函数分类器与单元测试
+
+判定逻辑隔离在 `entry/src/main/ets/esim/EsimClassifier.ts`，是纯函数：不调系统接口、不读外部状态、不写日志，输入定死输出就定死。
+
+```ts
+classify(supported: boolean, error: string, provisionType: string): EsimConclusion
+// 'supported' | 'not_supported' | 'unknown_call_failed' | 'unknown_debug_untrusted'
+```
+
+`EsimChecker.ets` 只从系统采集原始事实，`Index.ets` 只把结论枚举映射成文案与颜色。7 个测试用例在电脑上直接跑（Node.js ≥ 22.6，无需真机/模拟器）：
+
+```bash
+npm test
+```
+
+测试锁死核心纪律——**`classify(false, 'code=3120001', 'release') === 'unknown_call_failed'`**（调用失败绝不能报成「不支持」），外加 Debug 不可信与优先级用例。真机上构造不出的抛错分支，在电脑上就能验。
+
 ## 注意：Debug 版固定返回 false
 
 | 构建 | `eSIM.isSupported()` |
@@ -85,10 +112,7 @@
 | Debug（调试证书 + 调试 Profile） | **固定 `false`**，与硬件实际能力无关 |
 | Release（发布证书 + 指定设备发布/发布 Profile） | 按设备实际支持情况返回 |
 
-同一台真机（HUAWEI Pura X View，VOL-AL00）实测：
-
-- Debug 版 → 「本机不支持 eSIM」，`isSupported(0) || isSupported(1) = false`
-- Release 版（发布证书 + 指定设备发布 Profile，设备 UDID 在白名单内）→ 「本机支持 eSIM」，表达式结果 `true`
+同一台真机（HUAWEI Pura X View，VOL-AL00）实测：Debug 版表达式结果 `false`（应用显示「无法确认（Debug 版结果不可信）」）；Release 版（发布证书 + 指定设备发布 Profile，设备 UDID 在白名单内）显示「本机支持 eSIM」，表达式结果 `true`。
 
 要验证真实结论：
 
@@ -112,6 +136,7 @@
 - [开发者接入指南](docs/DEVELOPER_GUIDE.md)：把 eSIM 支持检测接进自己应用的完整说明，含注意事项与排查清单。
 - OpenHarmony API 定义：<https://gitcode.com/openharmony/telephony_core_service/blob/master/interfaces/kits/js/%40ohos.telephony.esim.d.ts>
 - 华为开发文档：<https://developer.huawei.com/consumer/cn/doc/doccenter-references/api/js-apis-esim>
+- 华为支持 eSIM 机型清单（中国）：<https://consumer.huawei.com/cn/support/content/zh-cn16073553/?source=weknow>
 
 ## 协议
 
