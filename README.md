@@ -1,6 +1,6 @@
 # HarmonyOS Next eSIM Checker
 
-一个最小化的 HarmonyOS NEXT 示例应用：调用 Telephony Kit 标准接口 `eSIM.isSupported`，以规范写法 `eSIM.isSupported(0) || eSIM.isSupported(1)` 判断本机是否支持 eSIM。**无需任何权限**，结论以整机一句呈现。接口自 API 18（HarmonyOS 5.1.0）起可用。判定逻辑抽成纯函数并配 PC 端单元测试，`npm test` 即可验证。
+一个最小化的 HarmonyOS NEXT 示例应用：调用 Telephony Kit 标准接口 `eSIM.isSupported`，通过 `eSIM.isSupported(0) || eSIM.isSupported(1)` 判断本机是否支持 eSIM。**无需任何权限**。接口自 API 18（HarmonyOS 5.1.0）起可用。
 
 <p align="center"><img src="docs/ui.jpeg" alt="eSIM Checker 运行效果（Release 版真机）" width="320"></p>
 
@@ -8,15 +8,15 @@
 
 ## 功能
 
-- 一行表达式 `eSIM.isSupported(0) || eSIM.isSupported(1)`（短路求值）判定整机是否支持 eSIM，不按卡槽拆分——eSIM 独立于实体 SIM 卡槽。
-- 四态结论，严格区分「不支持」与「无法确认」：
+- 一行表达式 `eSIM.isSupported(0) || eSIM.isSupported(1)`判定整机是否支持 eSIM，无需按卡槽拆分——eSIM 独立于实体 SIM 卡槽。
+- 需区分「不支持」与「无法确认」：
   - `本机支持 eSIM`
   - `本机不支持 eSIM`（Release 版、调用成功、结果 `false`）
   - `无法确认本机是否支持 eSIM（接口调用失败）`（接口抛 `BusinessError`）
   - `无法确认本机是否支持 eSIM（Debug 版结果不可信）`（`appProvisionType` 为 `debug`，`isSupported` 恒为 `false`）
 - 页面显示表达式与布尔结果、机型与系统版本；「重新检测」「复制检测结果」一排两钮，复制的纯文本报告含机型（市场名+产品型号）、系统版本与 API 级别、包类型（Debug/Release）、检测时间、结论与表达式结果。
 - 内置三条链接：OpenHarmony eSIM API 定义、华为开发文档、华为官方支持 eSIM 机型清单；并显性提示 Debug 固定返回 `false`。
-- 不声明任何权限；不调用需要受限权限的 `eSIM.addProfile()`，也不调用系统接口 `eSIM.getEid()`。
+- 注意： `eSIM.addProfile()` 需要受限权限 `ohos.permission.SET_TELEPHONY_ESIM_STATE_OPEN`（需 AGC 审核）；`eSIM.getEid()` 是系统接口，三方应用不可用。目前仅针对运营商类APP开放申请。
 
 ## 环境要求
 
@@ -82,7 +82,6 @@
 3. 构建、安装、启动：
 
    ```bash
-   hdc uninstall com.ghx.eSimCheck   # 若装过不同签名的旧包，先卸载
    hdc install entry/build/default/outputs/default/entry-default-signed.hap
    hdc shell aa start -a EntryAbility -b com.ghx.eSimCheck
    hdc shell hilog -x | grep A00003  # 运行日志，tag 为 eSIMChecker
@@ -118,13 +117,11 @@ npm test
 
 1. 配发布签名（发布证书 + 指定设备发布 Profile；对外分发用发布 Profile）；
 2. `./hvigorw assembleHap --mode module -p product=default -p buildMode=release`；
-3. 先卸载 Debug 版（同包名换签名不能覆盖安装），再 `hdc install` Release 包；
-4. `hdc shell "bm dump -n com.ghx.eSimCheck | grep appProvisionType"`，应看到 `"release"`。
+3. `hdc shell "bm dump -n com.ghx.eSimCheck | grep appProvisionType"`，应看到 `"release"`。
 
 ## 说明
 
 - `eSIM.isSupported(slotId)` 是同步接口，失败抛 `BusinessError`：`401` 参数无效，`3120001` 服务连接失败，`3120002` 系统内部错误。
-- `slotId` 只允许 `0`、`1`。判定整机是否支持就用逻辑或表达式；`||` 短路求值，前者为 `true` 时不再调用后者。
 - `isSupported` 只回答设备支不支持 eSIM，不代表已开通号码。是否插卡、是否激活可用 `sim.hasSimCard(slotId)`、`sim.isSimActive(slotId)` 辅助判断。
 - `eSIM.addProfile()` 需要受限权限 `ohos.permission.SET_TELEPHONY_ESIM_STATE_OPEN`（需 AGC 审核）；`eSIM.getEid()` 是系统接口，三方应用不可用。
 - 开发中实际遇到的两个报错：
